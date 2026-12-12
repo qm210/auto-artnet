@@ -1,0 +1,14 @@
+{
+  "name": "auto-artnet",
+  "version": "0.2.0",
+  "description": "Platform-independent Art-Net, fade, scheduler and web API core",
+  "frameworks": "*",
+  "platforms": "*",
+  "dependencies": {
+    "bblanchon/ArduinoJson": "^7.2.0"
+  },
+  "build": {
+    "flags": ["-std=gnu++17"],
+    "unflags": ["-std=gnu++11", "-std=gnu++14"]
+  }
+}
