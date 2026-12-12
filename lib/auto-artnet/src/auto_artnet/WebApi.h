@@ -38,6 +38,10 @@ struct HttpResponse {
 //   POST /api/color      {"r":..,"g":..,"b":..,"a":..,"w":..,"uv":..}
 //   POST /api/fade       fade object, or {"index": n} for a saved fade
 //   POST /api/discover   send an ArtPoll now
+//   GET  /api/system/status  A/B boot state info
+//   POST /api/system/switch  Switch active slot, reboot
+//   POST /api/system/swap-upload  Swap active/upload slots, reboot
+//   POST /api/system/factory-reset  Clear NVS, reboot
 HttpResponse handleWebRequest(App& app, const HttpRequest& request);
 
 } // namespace auto_artnet

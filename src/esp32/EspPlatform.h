@@ -6,6 +6,7 @@
 #include <Preferences.h>
 #include <WiFi.h>
 #include <WiFiUdp.h>
+#include <cstring>  // for memcpy in BootStateStore
 
 #include <auto_artnet/Platform.h>
 
@@ -139,3 +140,53 @@ private:
 };
 
 } // namespace auto_artnet::esp32
+
+// A/B firmware boot state: tracks active slot, upload slot, and boot failures
+// Stored in NVS under key "aa_boot" (auto-artnet prefix prevents collision)
+class BootStateStore {
+public:
+    struct BootState {
+        uint8_t active_slot;    // 0 or 1
+        uint8_t upload_slot;    // 0 or 1
+        uint16_t boot_counter;  // 0 = healthy
+        uint8_t _pad;
+    };
+
+    BootStateStore() {}
+
+    bool load(BootState& state)
+    {
+        Preferences prefs;
+        if (!prefs.begin("aa_boot", true)) {
+            // Default to slot 0 active, slot 1 for uploads, counter 0
+            state.active_slot = 0;
+            state.upload_slot = 1;
+            state.boot_counter = 0;
+            state._pad = 0;
+            return false;
+        }
+        const uint32_t data = prefs.getUInt("state", 0xFFFFFFFF);
+        prefs.end();
+        if (data == 0xFFFFFFFF) {
+            // No saved state - defaults
+            state.active_slot = 0;
+            state.upload_slot = 1;
+            state.boot_counter = 0;
+            state._pad = 0;
+            return false;
+        }
+        // Copy 4 bytes into struct (compact representation)
+        memcpy(&state, &data, sizeof(uint32_t));
+        return true;
+    }
+
+    bool save(const BootState& state)
+    {
+        Preferences prefs;
+        if (!prefs.begin("aa_boot", false)) return false;
+        bool ok = prefs.putBytes("state", &state, sizeof(state));
+        prefs.end();
+        return ok;
+    }
+};
+

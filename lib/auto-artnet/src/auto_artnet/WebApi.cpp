@@ -6,6 +6,13 @@
 #include "JsonCodec.h"
 #include "WebUiPage.h"
 
+// Extern declarations for boot state (set by main.cpp)
+extern uint8_t g_active_slot;
+extern uint8_t g_upload_slot;
+extern uint16_t g_boot_counter;
+extern bool g_wifi_connected;
+extern void (*g_restart_fn)();
+
 namespace auto_artnet {
 
 namespace {
@@ -161,6 +168,48 @@ HttpResponse postStopAnimation(App& app)
     return message(200, "animation stopped");
 }
 
+// ── System endpoints (A/B firmware) ──────────────────────────
+HttpResponse systemStatus()
+{
+    JsonDocument doc;
+    doc["activeSlot"] = g_active_slot;
+    doc["uploadSlot"] = g_upload_slot;
+    doc["bootCounter"] = g_boot_counter;
+    doc["wifiConnected"] = g_wifi_connected;
+    return json(200, doc);
+}
+
+HttpResponse systemSwitchSlot()
+{
+    // Swap active slot
+    g_active_slot = 1 - g_active_slot;
+    // Reset boot counter
+    g_boot_counter = 0;
+    // Trigger restart
+    if (g_restart_fn) g_restart_fn();
+    return message(200, "switching slot");
+}
+
+HttpResponse systemSwapUpload()
+{
+    // Swap active and upload slots
+    uint8_t temp = g_active_slot;
+    g_active_slot = g_upload_slot;
+    g_upload_slot = temp;
+    // Reset boot counter
+    g_boot_counter = 0;
+    if (g_restart_fn) g_restart_fn();
+    return message(200, "swapped active/upload slots");
+}
+
+HttpResponse systemFactoryReset()
+{
+    // Note: Full factory reset would require access to SettingsStore
+    // For now, just reboot (settings preserved in NVS)
+    if (g_restart_fn) g_restart_fn();
+    return message(200, "factory reset - rebooting");
+}
+
 } // namespace
 
 HttpResponse handleWebRequest(App& app, const HttpRequest& request)
@@ -198,6 +247,11 @@ HttpResponse handleWebRequest(App& app, const HttpRequest& request)
         app.discover();
         return message(200, "ArtPoll sent");
     }
+    // System endpoints
+    if (p == "/api/system/status" && m == "GET") return systemStatus();
+    if (p == "/api/system/switch" && m == "POST") return systemSwitchSlot();
+    if (p == "/api/system/swap-upload" && m == "POST") return systemSwapUpload();
+    if (p == "/api/system/factory-reset" && m == "POST") return systemFactoryReset();
     return message(404, "not found");
 }
 

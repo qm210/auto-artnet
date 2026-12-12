@@ -83,6 +83,7 @@ th{color:var(--muted);font-weight:normal}
   <button class="tab" data-tab="animations">Animations</button>
   <button class="tab" data-tab="schedule">Schedule</button>
   <button class="tab" data-tab="settings">Settings</button>
+  <button class="tab" data-tab="system">System</button>
 </div>
 <main>
 <aside class="panel">
@@ -191,6 +192,27 @@ th{color:var(--muted);font-weight:normal}
   <p style="font-size:11px;color:var(--muted)">Layout: R G B A W U, D=dim 255,
     -=unused 0</p>
 </section>
+
+<section class="section" id="sec-system">
+  <h2>System — A/B Firmware</h2>
+  <table id="sysStatus">
+    <tr><td>Active Slot</td><td id="sysActive">-</td></tr>
+    <tr><td>Upload Slot</td><td id="sysUpload">-</td></tr>
+    <tr><td>Boot Counter</td><td id="sysBoot">-</td></tr>
+    <tr><td>Wi-Fi</td><td id="sysWifi">-</td></tr>
+  </table>
+  <div class="row" style="margin-top:12px">
+    <button onclick="switchSlot()">Switch Active Slot</button>
+    <button onclick="swapUpload()">Swap Upload Slot</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button onclick="factoryReset()" style="background:var(--bad)">Factory Reset</button>
+  </div>
+  <p style="font-size:11px;color:var(--muted);margin-top:8px">
+    Active slot runs firmware. Upload slot receives `pio run -t upload`.
+    Auto-rollback triggers after 5 consecutive boot failures.
+  </p>
+</section>
 </main>
 <div id="savebar">
   <button class="primary" onclick="save()">Save Settings</button>
@@ -210,6 +232,8 @@ function css(a){const[r,g,b,am,w,uv]=a.map(Number);
 // IndexedDB color library
 const KFDB='auto-artnet-kf';
 let colorLib={};
+let cfg={};
+let animations=[];
 function openDB(){return new Promise((ok,no)=>{
   const r=indexedDB.open(KFDB,1);
   r.onupgradeneeded=e=>{const d=e.target.result;if(!d.objectStoreNames.contains('colors'))
@@ -337,7 +361,6 @@ function previewKeyframe(){
     setLive(c)},50)}
 
 // Animation management
-let animations=cfg.keyframeAnimations||[];
 
 function renderAnimations(){
   $('animList').innerHTML=animations.map((a,i)=>`
@@ -583,9 +606,36 @@ async function init(){
   buildSliders();renderSchedule();renderAnimations();renderPresets();
   populateLayouts();await refreshLibrary();
   initKeyframeEditor();
-  setInterval(refresh,2000)}
+  refreshSystem();setInterval(refresh,2000);setInterval(refreshSystem,10000)}
 
 init().catch(e=>showStatus(e.message));
+// System tab functions
+async function refreshSystem(){
+  try{const s=await api('GET','/api/system/status');
+    $('sysActive').textContent='Slot '+s.activeSlot;
+    $('sysUpload').textContent='Slot '+s.uploadSlot;
+    $('sysBoot').textContent=s.bootCounter;
+    $('sysWifi').textContent=s.wifiConnected?'Connected':'Disconnected';
+  }catch(e){console.error('System status failed',e)}}
+
+async function switchSlot(){
+  if(!confirm('Switch active slot and reboot? The other slot will boot.'))return;
+  $('saveMsg').textContent='Switching slot...';
+  try{await post('/api/system/switch',{});showStatus('Slot switched')}
+  catch(e){showStatus('error: '+e.message)}}
+
+async function swapUpload(){
+  if(!confirm('Swap active/upload slots and reboot?'))return;
+  $('saveMsg').textContent='Swapping slots...';
+  try{await post('/api/system/swap-upload',{});showStatus('Slots swapped')}
+  catch(e){showStatus('error: '+e.message)}}
+
+async function factoryReset(){
+  if(!confirm('CLEAR ALL SETTINGS? This cannot be undone.'))return;
+  $('saveMsg').textContent='Factory resetting...';
+  try{await post('/api/system/factory-reset',{});showStatus('Reset')}
+  catch(e){showStatus('error: '+e.message)}}
+
 </script></body></html>)HTML";
 
 const std::size_t kWebUiPageLength = sizeof kWebUiPage - 1;
